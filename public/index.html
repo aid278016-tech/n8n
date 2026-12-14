@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>College Policy Assistant</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 16px; background: #f5f6f8; }
+  h1 { font-size: 1.4rem; }
+  .card { background: #fff; border-radius: 10px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  #log { height: 340px; overflow-y: auto; border: 1px solid #ddd; border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+  .msg { margin: 6px 0; padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; }
+  .user { background: #dbeafe; margin-left: 40px; }
+  .bot { background: #eee; margin-right: 40px; }
+  input[type=text], input[type=password] { padding: 8px; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+  button { padding: 8px 14px; cursor: pointer; }
+  #status { margin-top: 8px; font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>College Policy Assistant</h1>
+
+<div class="card">
+  <h2>Ask a question</h2>
+  <div id="log"></div>
+  <form id="chatForm">
+    <input type="text" id="q" placeholder="Ask about college policies..." autocomplete="off" required>
+    <button type="submit">Send</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Admin: upload policy file</h2>
+  <form id="upForm">
+    <input type="password" id="pw" placeholder="Admin password" required>
+    <input type="file" id="file" accept=".pdf,.docx,.txt,.md" required>
+    <button type="submit">Upload</button>
+  </form>
+  <div id="status"></div>
+</div>
+
+<script>
+const sessionId = 's' + Math.random().toString(36).slice(2);
+const log = document.getElementById('log');
+function add(text, cls) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.textContent = text;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  return d;
+}
+document.getElementById('chatForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('q');
+  const question = input.value.trim();
+  if (!question) return;
+  input.value = '';
+  add(question, 'user');
+  const wait = add('Thinking...', 'bot');
+  try {
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, sessionId }) });
+    const data = await r.json();
+    wait.textContent = data.answer || data.error || 'No answer';
+  } catch (err) {
+    wait.textContent = 'Error: ' + err.message;
+  }
+});
+document.getElementById('upForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const status = document.getElementById('status');
+  status.textContent = 'Uploading...';
+  const fd = new FormData();
+  fd.append('password', document.getElementById('pw').value);
+  fd.append('file', document.getElementById('file').files[0]);
+  try {
+    const r = await fetch('/api/upload', { method: 'POST', body: fd });
+    const data = await r.json();
+    status.textContent = r.ok ? 'Uploaded ' + data.file_name + ' (' + data.chars + ' characters)' + (data.truncated ? ' - truncated to the limit' : '') : 'Error: ' + data.error;
+  } catch (err) {
+    status.textContent = 'Error: ' + err.message;
+  }
+});
+</script>
+</body>
+</html>
